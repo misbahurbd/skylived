@@ -1,0 +1,6 @@
+target/
+dist/
+models/
+__pycache__/
+.DS_Store
+*.log
