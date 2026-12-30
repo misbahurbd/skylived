@@ -8,8 +8,8 @@ fn den(x: vec3f, h: f32, fine: bool) -> f32 {
   var d = clamp((n * (0.35 + 0.65 * prof) - c) / (1.0 - c), 0.0, 1.0) * prof;
   if (fine && d > 0.0) {
     let e1 = 1.0 - textureSampleLevel(vol, rep, x * 0.47 + w * 2.6, 0.0).g;
-    let e2 = 1.0 - textureSampleLevel(vol, rep, x * 0.93 + w * 3.4, 0.0).g;
-    d = clamp(d - e1 * 0.34 * (1.0 - d) * (1.0 - 0.5 * c0) - e2 * 0.13 * (1.0 - d) * (1.0 - 0.6 * c0), 0.0, 1.0);
+    let e2 = 1.0 - textureSampleLevel(vol, rep, x * 0.80 + w * 3.2, 0.0).g;
+    d = clamp(d - e1 * 0.34 * (1.0 - d) * (1.0 - 0.5 * c0) - e2 * 0.10 * (1.0 - d) * (1.0 - 0.6 * c0), 0.0, 1.0);
   }
   return d;
 }
@@ -47,6 +47,8 @@ fn den(x: vec3f, h: f32, fine: bool) -> f32 {
       t += st;
     }
     c = mix(c, g.hor.rgb * (1.0 - T), 1.0 - exp(-max(t0 - 3.0, 0.0) * 0.055));
+    // clouds melt into the haze before the horizon; no hard line behind the skyline
+    let melt = smoothstep(0.03, 0.17, dir.y); c *= melt; T = mix(1.0, T, melt);
   }
   sky = sky * T + c;
   let fog = g.amb.a;

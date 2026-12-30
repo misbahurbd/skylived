@@ -9,7 +9,7 @@ It finds the sky, water, plants and distances by itself, removes the picture's o
 writes one .sky file. Needs: numpy scipy opencv-contrib-python onnxruntime torch transformers pymatting
 and the two models named below."""
 import argparse,json,os,subprocess,sys,numpy as np,cv2
-W,H=3360,1920
+W,H=map(int,os.environ.get('SKY_SIZE','3360,1920').split(','))
 DEPTH=os.environ.get('SKY_DEPTH','models/depth-anything-v2-small.onnx')  # onnx-community/depth-anything-v2-small
 SEG=os.environ.get('SKY_SEG','models/mask2former-swin-tiny-ade-semantic')                   # facebook/mask2former-swin-tiny-ade-semantic
 PACKER=os.environ.get('SKY_PACKER',os.path.join(os.path.dirname(os.path.abspath(__file__)),'../packer/target/release/packer'))
@@ -89,12 +89,12 @@ def open_sky(sky):
     if len(best)==1:return [-.2,.2,.80,.93]
     _,x,w,hgt=best;return [round(float((v/n-.5)*A),3) for v in(x+w*.06,x+w*.94)]+[round(float(max(1-hgt+.045,.55)),3),.935]
 def main():
-    p=argparse.ArgumentParser();p.add_argument('picture');p.add_argument('--id',required=True);p.add_argument('--name',required=True);p.add_argument('--credit',default='');p.add_argument('--out',default='.');p.add_argument('--dehaze',type=float,default=.5);p.add_argument('--gain',type=float,default=1.0);p.add_argument('--open',default='');p.add_argument('--view',default='');p.add_argument('--sky',default='',help='your own sky mask, white is sky');p.add_argument('--water',default='',help='your own water mask');p.add_argument('--lights',default='',help='picture of what glows at night');p.add_argument('--dials',default='',help='clock faces as JSON: [[x,y,half width,half height,lean,hand colour],...]');a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('picture');p.add_argument('--id',required=True);p.add_argument('--name',required=True);p.add_argument('--credit',default='');p.add_argument('--out',default='.');p.add_argument('--dehaze',type=float,default=.5);p.add_argument('--gain',type=float,default=1.0);p.add_argument('--open',default='');p.add_argument('--view',default='');p.add_argument('--horizon',type=float,default=0);p.add_argument('--base',type=float,default=.5);p.add_argument('--relief',default='',help='your own distance map, near is white');p.add_argument('--sky',default='',help='your own sky mask, white is sky');p.add_argument('--water',default='',help='your own water mask');p.add_argument('--lights',default='',help='picture of what glows at night');p.add_argument('--dials',default='',help='clock faces as JSON: [[x,y,half width,half height,lean,hand colour],...]');a=p.parse_args()
     im=cv2.imread(a.picture)[...,::-1];h,w=im.shape[:2];A=W/H
     if w/h>A:n=int(h*A);im=im[:,(w-n)//2:(w-n)//2+n]
     else:n=int(w/A);im=im[(h-n)//2:(h-n)//2+n]
     im=cv2.resize(im,(W,H),interpolation=cv2.INTER_AREA if w>W else cv2.INTER_CUBIC).astype('f4')/255
-    d0=depth(im);d=big(d0);c=classes(im);gi=im.mean(2);yy,xx=np.mgrid[0:H,0:W].astype('f4');yy/=H;xx/=W
+    d0=cv2.imread(a.relief,0).astype('f4')/255 if a.relief else depth(im);d=big(d0);c=classes(im);gi=im.mean(2);yy,xx=np.mgrid[0:H,0:W].astype('f4');yy/=H;xx/=W
     df=np.clip(cv2.ximgproc.guidedFilter(gi.astype('f4'),d,8,3e-4),0,1)
     mask=lambda f:cv2.resize(cv2.imread(f,0),(W,H),interpolation=cv2.INTER_AREA).astype('f4')/255
     if a.sky:
@@ -133,7 +133,7 @@ def main():
     h2=g(la,1.2)-g(la,7);h2/=g(np.abs(h2),34)+.004;h3=g(la,3)-g(la,16);h3/=g(np.abs(h3),50)+.004;du=np.clip(g(nrm(sy(g(np.log(df+.03),6)),97),3),-1,1)
     flat=g(np.clip(c['ground'],0,1)*(1-water)*(1-sky),10);sn=.20+.045*h2+.07*h3+.17*du+.10*fol+.34*flat*(.8+.2*h3)+.10*c['rock'];sn=np.clip(sn,0,1)*(1-water)
     r=np.sqrt(np.where(sky>.5,cv2.erode(df,np.ones((3,3))),df));bot=np.where((sky>.5).any(1))[0];hor=1-(bot.max()/H if len(bot) else .4)
-    facts=dict(horizon=round(float(np.clip(hor,.30,.72)),3),waterline=round(float(wl if has else max(hor-.22,.12)),4),aspect=A,base=.5,open=[float(v) for v in a.open.split(',')] if a.open else open_sky(sky))
+    facts=dict(horizon=a.horizon or round(float(np.clip(hor,.30,.72)),3),waterline=round(float(wl if has else max(hor-.22,.12)),4),aspect=round(A,5),base=a.base,open=[float(v) for v in a.open.split(',')] if a.open else open_sky(sky))
     tmp=os.path.join(a.out,'.'+a.id);os.makedirs(tmp,exist_ok=True);f=lambda n:os.path.join(tmp,n)
     cv2.imwrite(f('alb.png'),E8(srgb(alb))[...,::-1]);cv2.imwrite(f('map.png'),np.dstack([E8(water),E8(sky),E8(r),E8(np.where(water>.5,mir,0))]));cv2.imwrite(f('rel.png'),cv2.resize(np.dstack([E8(fol),E8(sn),E8(nx*.5+.5),E8(1-(mask(a.lights) if a.lights else 0*nx))]),(W//2,H//2),interpolation=cv2.INTER_AREA))
     cv2.imwrite(f('thumb.jpg'),cv2.resize(E8(im)[...,::-1],(256,160),interpolation=cv2.INTER_AREA),[1,86]);json.dump(dict(id=a.id,name=a.name,credit=a.credit,**facts,**({'dials':json.loads(a.dials)} if a.dials else {})),open(f('card.json'),'w'))

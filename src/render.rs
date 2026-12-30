@@ -137,7 +137,7 @@ impl Gpu {
             BindGroupEntry { binding: 2, resource: BindingResource::Sampler(&self.repeat) }, BindGroupEntry { binding: 3, resource: BindingResource::TextureView(&self.shared[0]) }] });
         let (ub, ub_small, ub_shaft, ub_bake, ub_low, g_ub) = (ubuf(n), ubuf(n), ubuf(n), ubuf(n), ubuf(n), ubuf(16));
         let asp = size.1 as f32 / size.0 as f32;
-        let sky_size = (960, (960.0 * asp) as u32); let sh_size = (256, (256.0 * asp) as u32);
+        let sky_size = (1344, (1344.0 * asp) as u32); let sh_size = (256, (256.0 * asp) as u32);
         // the relit forest is no larger than the screen can show
         let bw = ((size.0 as f32 / m[0]) as u32).min(self.img.0); let bake_size = (bw, (bw as f32 * self.img.1 as f32 / self.img.0 as f32) as u32);
         let glass_size = (size.0 / 2, size.1 / 2);
@@ -226,7 +226,7 @@ impl Gpu {
             let (tgt, ahead) = if v.sky_ready == 0 { (v.cur, 0.0) } else if v.sky_ready == 1 { v.sky_age = 0.0; (1 - v.cur, 1.0) }
                 else { v.sky_age = (v.sky_age - v.sky_span).min(v.sky_span * 0.5); v.cur = 1 - v.cur; (1 - v.cur, 1.0) };
             v.sky_span = if o.live { 1.0 } else { 0.2 };
-            let mut k = g; let sz = (960.0, (960.0 * v.size.1 as f32 / v.size.0 as f32).floor()); k.res = [sz.0, sz.1, 1.0 / sz.1, 0.0];
+            let mut k = g; let sz = (1344.0, (1344.0 * v.size.1 as f32 / v.size.0 as f32).floor()); k.res = [sz.0, sz.1, 1.0 / sz.1, 0.0];
             k.extra[2] = o.cloud_path + ahead * v.sky_span * (0.0016 + o.now.wind * 0.012);
             // each cloud picture needs its own numbers, so it goes in its own submission
             let mut e2 = self.device.create_command_encoder(&Default::default());

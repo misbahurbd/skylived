@@ -3,6 +3,8 @@
 Living wallpapers for macOS. Every scene follows your real weather, Sun and Moon.
 Rust and Metal. Needs an Apple Silicon Mac with macOS 14 or later.
 
+![Ali Amjad Clock at noon, sunset, night and in rain](docs/ali-amjad-clock.jpg)
+![Sreemangal Morning: clear, sunset, night and rain](docs/sreemangal-morning.jpg)
 ![Haor, tea hills and Bichnakandi](docs/sylhet.jpg)
 
 ## Build and run
@@ -25,6 +27,17 @@ Make a new one from any landscape picture with soft light and an open sky:
 
 It finds sky, water, plants and distance by itself. Look at `check.jpg`, and use `--open`, `--dehaze` and `--gain` to adjust.
 The first wallpaper, Ancient Lake, was made by hand from `art/`; `./pack.sh` rebuilds it.
+
+## Scenes built in 3D
+
+Ali Amjad Clock and Sreemangal Morning start as Blender scenes in `scenes/`, so every object has its own place, size and light.
+They run with Blender's Python module (`pip install bpy OpenImageIO opencv-python scipy`):
+
+    python3 scenes/render.py day 2016 40     # width, samples; pictures go to /tmp
+    python3 scenes/sree.py 2016 40
+
+The renders then got a photo finish with an image model guided by the scene's own depth, so people, city buildings and leaves are generated detail.
+The places are recreations, not survey-accurate copies.
 
 ## Signals: how the world hears about things
 
@@ -61,6 +74,7 @@ Only one wallpaper is in graphics memory at a time. Files are memory-mapped, tex
 - `src/mac.rs` window, menu, picker, location, power
 - `src/bin/preview.rs` stills without a window (Linux)
 - `tools/`, `packer/` making wallpapers
+- `scenes/` the 3D scenes
 - `cargo test --lib` runs the checks
 
 ## Before selling it

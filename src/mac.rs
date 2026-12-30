@@ -186,7 +186,7 @@ impl Delegate {
     }
     fn setup(&self, mtm: MainThreadMarker) -> Result<App, String> {
         let p = prefs(); let want = p.stringForKey(&ns("wallpaper")).map(|s| s.to_string()); let lib = library();
-        let e = lib.iter().find(|e| Some(&e.id) == want.as_ref()).or(lib.iter().find(|e| e.id == "ancient-lake")).or(lib.first()).ok_or("No wallpapers were found.")?; let current = e.id.clone();
+        let e = lib.iter().find(|e| Some(&e.id) == want.as_ref()).or(lib.iter().find(|e| e.id == "ali-amjad-clock")).or(lib.first()).ok_or("No wallpapers were found.")?; let current = e.id.clone();
         let (file, shared_file) = (map(&e.path)?, map(&resource("shared.sky"))?); let pack = Pack::read(&file)?; let shared = Pack::read(&shared_file)?;
         let inst = wgpu::Instance::new(&wgpu::InstanceDescriptor { backends: wgpu::Backends::METAL, ..Default::default() });
         // on Macs with two graphics chips this picks the frugal one
