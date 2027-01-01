@@ -79,7 +79,7 @@ Only one wallpaper is in graphics memory at a time. Files are memory-mapped, tex
 - `src/signals.rs` events from outside and the light that answers them
 - `src/astro.rs` Sun and Moon position, phase and tilt
 - `src/weather.rs` live weather, transitions, lightning, pointer effects
-- `src/render.rs`, `src/glass.rs`, `src/shaders/` drawing
+- `src/render.rs`, `src/glass.rs`, `src/shaders/` drawing; `src/shaders/linux/` is the Linux look, switched by `NEW_LOOK` in `src/render.rs`
 - `src/mac.rs` window, menu, picker, location, power
 - `src/linux/` the same for Linux: surface behind the icons, tray, commands
 - `src/bin/preview.rs` stills without a window (Linux)

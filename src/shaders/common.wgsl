@@ -24,7 +24,6 @@ struct G {
   fly: array<vec4f, 14>,
   leaf: array<vec4f, 14>,
   dials: array<vec4f, 6>, // printed clock faces: x, y, half width, half height; then lean, hand colour
-  skip: vec4f,   // finest levels left out of the colour and map pictures
 };
 @group(0) @binding(0) var<uniform> g: G;
 @group(0) @binding(1) var smp: sampler;     // clamp, linear
