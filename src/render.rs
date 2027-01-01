@@ -67,6 +67,8 @@ impl Gpu {
         let (device, queue) = pollster::block_on(adapter.request_device(&DeviceDescriptor {
             label: None, required_features: feat, required_limits: Limits { max_texture_dimension_2d: 8192, ..Limits::downlevel_defaults() }.using_resolution(adapter.limits()),
             memory_hints: MemoryHints::MemoryUsage, trace: Trace::Off })).map_err(|e| e.to_string())?;
+        // a driver that can't build the shaders is an error to report, so that the next driver can be tried
+        #[cfg(target_os = "windows")] for f in [ErrorFilter::Internal, ErrorFilter::Validation] { device.push_error_scope(f); }
         let lit_format = if feat.contains(Features::RG11B10UFLOAT_RENDERABLE) { TextureFormat::Rg11b10Ufloat } else { HDR };
         let samp = |m: AddressMode| device.create_sampler(&SamplerDescriptor { address_mode_u: m, address_mode_v: m, address_mode_w: m,
             mag_filter: FilterMode::Linear, min_filter: FilterMode::Linear, mipmap_filter: FilterMode::Linear, ..Default::default() });
@@ -105,6 +107,7 @@ impl Gpu {
         let p_copy = pipe(&gm, &gl1, "full", "copy", r8, None, false);
         let (tex, shared) = (upload(&device, &queue, pack), upload(&device, &queue, shared));
         queue.submit([]);
+        #[cfg(target_os = "windows")] for _ in 0..2 { if let Some(e) = pollster::block_on(device.pop_error_scope()) { return Err(e.to_string()); } }
         Ok(Gpu { img: (pack.tex[0].w, pack.tex[0].h), facts: pack.card.facts, shared, device, queue, lit_format, tex, clamp, repeat, l0, lg0, lg1, p_sky, p_bake, p_shaft, p_scene, p_drop, p_wipe, p_dry, p_copy, l_bake, l_shaft, l_scene })
     }
     /// Swaps the wallpaper. Views made before this still show the old one; make new ones.

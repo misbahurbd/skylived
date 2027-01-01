@@ -1,0 +1,6 @@
+// Icon, version and the modern look for dialogs. build-windows.sh links this into the program.
+#include <winver.h>
+1 ICON "skylived.ico"
+1 24 "skylived.manifest"
+VS_VERSION_INFO VERSIONINFO FILEVERSION VERSION_COMMAS PRODUCTVERSION VERSION_COMMAS FILEOS 0x40004 FILETYPE 1
+{ BLOCK "StringFileInfo" { BLOCK "040904B0" { VALUE "FileDescription", "Skylived" VALUE "ProductName", "Skylived" VALUE "FileVersion", VERSION_TEXT VALUE "ProductVersion", VERSION_TEXT } } BLOCK "VarFileInfo" { VALUE "Translation", 0x409, 1200 } }
