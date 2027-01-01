@@ -13,6 +13,14 @@ Rust and Metal. Needs an Apple Silicon Mac with macOS 14 or later.
 
 You need Rust and Apple's command line tools (`xcode-select --install`). The app appears as a cloud in the menu bar.
 
+## Windows (experimental)
+
+Run `Skylived-<version>-Setup.exe`. It installs for the current user, without administrator rights, and the app appears by the clock in the taskbar.
+To build the installer on Linux: `./build-windows.sh`. On Windows, `cargo build --release` makes the program alone; start it from this folder.
+
+Needs 64-bit Windows 10 or 11 and a graphics driver with DirectX 12 or Vulkan. So far it has only been tested with Wine on Linux, over Vulkan.
+`skylived --help` lists the commands, and the log is in `%LOCALAPPDATA%\Skylived\skylived.log`.
+
 ## One engine, many wallpapers
 
 A wallpaper is one `.sky` file: a small JSON card (name, horizon, where the open sky is, an optional clock)
@@ -72,6 +80,7 @@ Only one wallpaper is in graphics memory at a time. Files are memory-mapped, tex
 - `src/weather.rs` live weather, transitions, lightning, pointer effects
 - `src/render.rs`, `src/glass.rs`, `src/shaders/` drawing
 - `src/mac.rs` window, menu, picker, location, power
+- `src/windows/` the same for Windows, without location; `windows/` its installer
 - `src/bin/preview.rs` stills without a window (Linux)
 - `tools/`, `packer/` making wallpapers
 - `scenes/` the 3D scenes

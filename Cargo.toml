@@ -37,6 +37,11 @@ objc2-service-management = "0.3"
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 wgpu = { version = "26", default-features = false, features = ["vulkan", "wgsl", "std"] }
 
+[target.'cfg(target_os = "windows")'.dependencies]
+memmap2 = "0.9"
+wgpu = { version = "26", default-features = false, features = ["dx12", "vulkan", "wgsl", "std"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Networking_WinHttp", "Win32_Security", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_Registry", "Win32_System_RemoteDesktop", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_Controls_Dialogs", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
 [target.'cfg(target_os = "linux")'.dependencies]
 png = "0.17"
 
