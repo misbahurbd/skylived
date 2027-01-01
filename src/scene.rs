@@ -18,7 +18,14 @@ pub struct Facts {
     pub dials: [[f32; 4]; 6],
 }
 #[derive(Clone, Debug)]
-pub struct Card { pub id: String, pub name: String, pub credit: String, pub facts: Facts }
+pub struct Card { pub id: String, pub name: String, pub credit: String, pub facts: Facts,
+    /// the systems this wallpaper is meant for, such as "linux" or "macos"; empty means all of them
+    pub os: Vec<String> }
+impl Card {
+    pub fn fits(&self, os: &str) -> bool { self.os.is_empty() || self.os.iter().any(|o| o == os) }
+    /// Says why a wallpaper can't be used here, if it can't.
+    pub fn check(&self) -> Result<(), String> { if self.fits(std::env::consts::OS) { Ok(()) } else { Err(format!("{} is made for {} only.", self.name, self.os.iter().map(|o| match o.as_str() { "macos" => "macOS", "linux" => "Linux", "windows" => "Windows", x => x }).collect::<Vec<_>>().join(" and "))) } }
+}
 pub struct Pack<'a> { pub card: Card, pub tex: Vec<Tex<'a>>, pub thumb: Option<&'a [u8]> }
 
 pub const BC7: u32 = 0;
@@ -45,7 +52,8 @@ impl<'a> Pack<'a> {
         let text = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").chars().take(80).collect::<String>();
         let facts = Facts { horizon: num("horizon", 0.5), waterline: num("waterline", 0.0), aspect: num("aspect", 1.75).clamp(0.5, 4.0), base: num("base", 0.5).clamp(0.0, 1.0), open: four("open", [-0.4, 0.4, 0.75, 0.93]), clock: four("clock", [0.0; 4]),
             dials: { let mut d = [[0.0; 4]; 6]; if let Some(a) = v.get("dials").and_then(|x| x.as_array()) { for (i, x) in a.iter().take(3).enumerate() { if let Some(q) = x.as_array() { for (k, n) in q.iter().take(6).enumerate() { d[i * 2 + k / 4][k % 4] = (n.as_f64().unwrap_or(0.0) as f32).clamp(-4.0, 4.0); } } } } d } };
-        let card = Card { id: text("id"), name: text("name"), credit: text("credit"), facts };
+        let card = Card { id: text("id"), name: text("name"), credit: text("credit"), facts,
+            os: v.get("os").and_then(|x| x.as_array()).map_or(vec![], |a| a.iter().take(8).map(|x| x.as_str().unwrap_or("").chars().take(20).collect::<String>().to_lowercase()).collect()) };
         if card.id.is_empty() || card.name.is_empty() { return Err(BAD); }
         let at = (8 + n + 15) & !15; let count = u(at).ok_or(BAD)? as usize; if count > 16 { return Err(BAD); }
         let (mut tex, mut thumb) = (vec![], None);
@@ -65,11 +73,19 @@ impl<'a> Pack<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn sample(len: u32) -> Vec<u8> {
-        let card = br#"{"id":"t","name":"Test","clock":[0,0.5,0.04,0.04]}"#; let mut b = b"SKY2".to_vec(); b.extend((card.len() as u32).to_le_bytes()); b.extend(card); b.resize((b.len() + 15) & !15, 0);
+    fn sample(len: u32) -> Vec<u8> { with(len, br#"{"id":"t","name":"Test","clock":[0,0.5,0.04,0.04]}"#) }
+    fn with(len: u32, card: &[u8]) -> Vec<u8> {
+        let mut b = b"SKY2".to_vec(); b.extend((card.len() as u32).to_le_bytes()); b.extend(card); b.resize((b.len() + 15) & !15, 0);
         b.extend(1u32.to_le_bytes()); let off = b.len() as u32 + 28; for x in [4, 4, 1, 1, 0, off, len] { b.extend((x as u32).to_le_bytes()); } b.extend([0; 16]); b
     }
     #[test] fn reads_a_good_pack() { let b = sample(16); let p = Pack::read(&b).unwrap(); assert_eq!(p.card.name, "Test"); assert!(p.card.facts.clock[2] > 0.03 && p.tex.len() == 1 && !p.is_scene()); }
+    #[test] fn a_card_can_name_its_systems() {
+        let card = |c: &[u8]| { let b = with(16, c); Pack::read(&b).unwrap().card }; let any = card(br#"{"id":"t","name":"T"}"#); assert!(any.fits("linux") && any.fits("macos") && any.check().is_ok());
+        let one = card(br#"{"id":"t","name":"T","os":["Linux"]}"#); assert!(one.fits("linux") && !one.fits("macos")); assert_eq!(one.check().is_ok(), cfg!(target_os = "linux"));
+        let two = card(br#"{"id":"t","name":"T","os":["macos","plan9"]}"#); assert!(two.fits("macos") && !two.fits("linux"));
+        // a list we can't read must not put the wallpaper everywhere
+        assert!(!card(br#"{"id":"t","name":"T","os":[7]}"#).fits("linux"));
+    }
     #[test] fn refuses_damage() {
         assert!(Pack::read(b"nope").is_err()); assert!(Pack::read(&sample(8)).is_err()); assert!(Pack::read(&sample(9999)).is_err());
         let b = sample(16); for cut in 0..b.len() { assert!(Pack::read(&b[..cut]).is_err()); }

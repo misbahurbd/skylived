@@ -10,6 +10,7 @@
 @group(1) @binding(8) var t_moon: texture_2d<f32>;
 @group(1) @binding(9) var t_alb: texture_2d<f32>;
 
+var<private> drop: f32 = 0.0; // how much of this pixel is seen through a raindrop, which shrinks the scene and so needs a softer picture
 fn at(q: vec2f) -> vec2f { return vec2f(q.x, 1.0 - q.y); }
 fn sky_at(q: vec2f) -> vec4f { // blends two cloud pictures so they drift smoothly; four soft taps hide their size
   let u = clamp(at(touv(q)), vec2f(0.002), vec2f(0.998)); let e = 1.0 / vec2f(textureDimensions(t_sky0)); let f = vec2f(e.x, -e.y);
@@ -19,7 +20,7 @@ fn sky_at(q: vec2f) -> vec4f { // blends two cloud pictures so they drift smooth
 }
 // wind and the cursor's own breeze: near leaves move most
 fn warp(q: vec2f) -> vec2f {
-  let r = textureSampleLevel(t_map, smp, at(q), 1.0).r; let f = textureSampleLevel(t_rel, smp, at(q), 1.0).b;
+  let r = textureSampleLevel(t_map, smp, at(q), 1.0 - g.skip.x).r; let f = textureSampleLevel(t_rel, smp, at(q), 1.0).b;
   if (f < 0.01) { return q; }
   let wind = g.sunc.a; let n = soft(vec2f(q.x * 3.0 - g.time.z * 0.16, q.y * 2.0), g.time.x * 0.006);
   let near = smoothstep(0.60, 0.92, r);
@@ -58,7 +59,7 @@ fn heavens(p: vec2f, vis: f32) -> vec3f {
   let show = mix(0.10, 1.0, night);
   s = mix(s, m.rgb * show, m.a * select(0.0, 1.0, night > 0.5)) + m.rgb * show * m.a * select(1.0, 0.0, night > 0.5);
   let md = p - g.moon.xy; s += g.moonc.rgb * (0.010 / (dot(md, md) + 0.012));
-  let sd = length(p - g.sun.xy); s += g.sunc.rgb * smoothstep(0.0215, 0.0185, sd) * 14.0;
+  let sd = length(p - g.sun.xy); s += g.sunc.rgb * smoothstep(0.0215, 0.0185, sd) * mix(1.2, 14.0, g.misc.w * g.misc.w);
   return s * vis;
 }
 fn bolt(p: vec2f) -> vec3f {
@@ -71,7 +72,7 @@ fn bolt(p: vec2f) -> vec3f {
   return vec3f(0.80, 0.88, 1.30) * fl * on * (core + 0.10 * exp(-abs(p.x - x0) * 4.5)) * (1.0 - g.amb.a * 0.8);
 }
 fn outside(q0: vec2f) -> vec3f { // sky, or land with air in front of it
-  let q = warp(q0); let p = pic(q0); let m = textureSampleLevel(t_map, smp, at(q), g.res.w);
+  let q = warp(q0); let p = pic(q0); let m = textureSampleLevel(t_map, smp, at(q), g.res.w + 3.0 * drop);
   var sky = vec3f(0.0);
   if (m.g > 0.004) {
     let s = sky_at(q0); sky = s.rgb + heavens(p, s.a) + bolt(p);
@@ -80,7 +81,7 @@ fn outside(q0: vec2f) -> vec3f { // sky, or land with air in front of it
     if (rs > 0.01) { let rb = length((p - vec2f(-g.sun.x * 0.8 - 0.05, g.sun.w - 0.28)) * vec2f(1.0, 1.04)) - 0.66; sky += clamp(1.0 - abs(vec3f(rb) - vec3f(0.017, 0.003, -0.012)) * 62.0, vec3f(0.0), vec3f(1.0)) * rs * 0.15; }
   }
   if (m.g > 0.996) { return sky; }
-  var col = textureSampleLevel(t_lit, smp, at(q), 0.0).rgb;
+  var col = textureSampleLevel(t_lit, smp, at(q), 0.0).rgb; if (drop > 0.0) { col = mix(col, textureSampleLevel(t_low, smp, at(q), 0.0).rgb, drop * 0.9); }
   let dist = 1.0 / (m.r * m.r + 0.045);
   if (m.a > 0.02 && m.b < 0.02) { // falling water, carried down in two crossfaded phases
     let a = fract(g.time.x * 0.55); let b = fract(g.time.x * 0.55 + 0.5); let k = 0.030 / (1.0 + dist * 0.08);
@@ -113,10 +114,10 @@ fn rings(q: vec2f, amt: f32) -> f32 {
 @fragment fn fs(@builtin(position) f: vec4f) -> @location(0) vec4f {
   let uv0 = uvof(f); var uv = uv0; var gl = vec4f(0.0); var ga = 0.0;
   if (g.water.y > 0.5) { // drops bend everything behind them, upside down like real water
-    gl = textureSampleLevel(t_glass, smp, vec2f(uv0.x, 1.0 - uv0.y), 0.0); ga = smoothstep(0.30, 0.75, gl.a);
+    gl = textureSampleLevel(t_glass, smp, vec2f(uv0.x, 1.0 - uv0.y), 0.0); ga = smoothstep(0.30, 0.75, gl.a); drop = ga;
     if (ga > 0.0) { let n = (gl.xy / max(gl.a, 0.01) - 0.5) * 2.0; uv = clamp(uv0 + vec2f(-n.x * g.res.y / g.res.x, n.y) * 0.17 * ga, vec2f(0.0), vec2f(1.0)); }
   }
-  let q = toq(uv); let p = pic(q); let m0 = textureSampleLevel(t_map, smp, at(q), g.res.w);
+  let q = toq(uv); let p = pic(q); let m0 = textureSampleLevel(t_map, smp, at(q), g.res.w + 3.0 * drop);
   var col = vec3f(0.0); let wm = m0.b;
   if (wm < 0.996) { col = outside(q); }
   if (wm > 0.004) {
@@ -147,6 +148,9 @@ fn rings(q: vec2f, amt: f32) -> f32 {
     c = mix(c, vec3f(0.80, 0.85, 0.92) * (g.amb.rgb * 0.86 + g.moonc.rgb * 0.8 + g.sunc.rgb * 0.30) * (0.85 + 0.25 * soft(w * 3.0, 0.6)), fz * 0.9);
     let mi = soft(vec2f(p.x * 1.9 - g.time.w * 5.0, q.y * 11.0), T * 0.004); let fog = g.amb.a;
     c = mix(c, g.fogc.rgb, clamp(exp(-dy * 22.0) * smoothstep(0.35, 0.7, mi) * (0.08 + fog * 1.1) + pow(fog, 1.5) * (0.25 + 0.5 * mi) * exp(-dy * 3.0), 0.0, 0.92));
+    // far water fades into the weather like the land beside it, or the far shore would end in a hard dark line
+    let thick = pow(fog, 1.6) * 0.42 * (0.45 + 1.1 * mi) + g.hor.a * 0.013 + g.grey.a * 0.024;
+    c = mix(c, g.fogc.rgb, 1.0 - exp(-thick / (m0.r * m0.r + 0.045)));
     col = mix(col, c, wm);
   }
   if (g.sunc.r > 0.03) { let sh = textureSampleLevel(t_shaft, smp, at(uv), 0.0).r; col += g.sunc.rgb * sh * (0.016 + 0.36 * smoothstep(0.0, 0.4, g.amb.a) * (1.0 - g.amb.a * 0.55) + 0.05 * g.moonc.a) * (1.0 - 0.6 * m0.g); }
@@ -167,7 +171,7 @@ fn rings(q: vec2f, amt: f32) -> f32 {
         let a = smoothstep(ra + 0.02 + 0.012 * k, ra * 0.25, length(fract(v) - c)); col = mix(col, vec3f(0.93, 0.96, 1.0) * (g.amb.rgb * 1.05 + g.moonc.rgb * 0.9 + g.sunc.rgb * 0.22 + 0.01), a * (0.75 - 0.08 * k)); } } }
   if (ga > 0.0) { // the drop's own shading: dark rim above, bright below, a small glint
     let n = (gl.xy / max(gl.a, 0.01) - 0.5) * 2.0; let r = length(n);
-    col *= mix(1.0, 1.06 - 0.50 * smoothstep(0.45, 1.0, r) * (0.65 - 0.45 * n.y), ga);
+    col *= mix(1.0, 1.06 - 0.36 * smoothstep(0.45, 1.0, r) * (0.65 - 0.45 * n.y), ga);
     let e = n - vec2f(-0.34, -0.42); col += (g.fogc.rgb * 0.5 + g.sunc.rgb * 0.25 + g.misc.y * 0.6) * exp(-dot(e, e) * 42.0) * ga * 0.8; }
   if (g.wisp.z > 0.0) { let e = p - g.wisp.xy; let d2 = dot(e, e); let day = 0.25 + g.amb.g * 1.6; // the light itself, brighter by day so it still shows
     col += g.wispc.rgb * g.wisp.z * day * (0.00010 / (d2 + 0.000045) + 0.0022 / (d2 + 0.006)) + vec3f(1.0) * g.wisp.z * day * 0.00003 / (d2 + 0.00002);

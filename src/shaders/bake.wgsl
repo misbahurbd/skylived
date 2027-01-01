@@ -5,20 +5,22 @@
 @fragment fn fs(@builtin(position) f: vec4f) -> @location(0) vec4f {
   let q = vec2f(f.x / g.res.x, 1.0 - f.y / g.res.y); let u = vec2f(q.x, 1.0 - q.y); let p = pic(q); let lod = g.res.w;
   let L3 = vec3f(0.25, 0.6, 0.15);
-  let m = textureSampleLevel(t_map, smp, u, lod); let n = textureSampleLevel(t_rel, smp, u, max(lod - 1.0, 0.0));
+  let m = textureSampleLevel(t_map, smp, u, lod); let n = textureSampleLevel(t_rel, smp, u, max(lod + g.skip.x - 1.0, 0.0));
   var alb = textureSampleLevel(t_alb, smp, u, lod).rgb;
   let nx = n.r * 2.0 - 1.0; let sn = n.g; let fol = n.b;
-  let det = clamp(dot(alb, L3) / (dot(textureSampleLevel(t_alb, smp, u, 5.0).rgb, L3) + 0.004), 0.2, 2.4);
+  let det = clamp(dot(alb, L3) / (dot(textureSampleLevel(t_alb, smp, u, 5.0 - g.skip.x).rgb, L3) + 0.004), 0.2, 2.4);
   let wet = g.moonc.a; let snow = g.fogc.a;
   alb = mix(alb, pow(alb, vec3f(1.20)) * 0.88, wet);
   var L = g.sun.xy - p; let ld = length(L); L /= ld + 0.2;
   let ndl = clamp(0.62 + 0.85 * nx * L.x + 0.9 * (sn - 0.42) * max(L.y, 0.0), 0.04, 1.8);
   let hit = mix(0.16, 1.0, smoothstep(-0.10, 0.12, p.y - g.sun.z));
   let sun = g.sunc.rgb * ndl * hit;
-  let amb = g.amb.rgb * (0.50 + 0.50 * clamp(det, 0.0, 1.4)) + g.moonc.rgb * (0.55 + 0.5 * nx * sign(g.moon.x - p.x)) * (0.6 + 0.4 * det);
+  let amb = g.amb.rgb * (0.50 + 0.50 * clamp(det, 0.0, 1.4)) + g.moonc.rgb * 1.7 * (0.55 + 0.5 * nx * sign(g.moon.x - p.x)) * (0.6 + 0.4 * det);
   var col = alb * (amb + sun);
   col += alb * g.sunc.rgb * fol * exp(-ld * 2.4) * hit * vec3f(0.80, 0.82, 0.20) * min(det, 1.5); // light through leaves
   col += wet * (g.amb.rgb * 0.9 + g.sunc.rgb * 0.15) * pow(clamp(det * 0.55, 0.0, 1.0), 3.0) * 0.055 * (0.35 + 0.65 * fol);
+  // eyes see little colour by moonlight
+  col = mix(col, dot(col, L3) * vec3f(0.78, 0.96, 1.30), 0.42 * g.moon.w);
   // the clock grown into the trunk: carved marks, real hands, a warm lamp behind the wood after dark
   var lamp = vec3f(0.0);
   let e = (p - g.clock.xy) / max(g.clock.zw, vec2f(0.0001)); let cr = length(e);

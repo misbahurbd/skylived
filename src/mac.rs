@@ -42,7 +42,7 @@ fn library() -> Vec<Entry> {
     for dir in [resource("Wallpapers"), own_folder()] { let Ok(rd) = std::fs::read_dir(&dir) else { continue };
         let mut files: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "sky")).collect(); files.sort();
         for p in files { let Ok(m) = map(&p) else { continue };
-            match Pack::read(&m) { Ok(k) if k.is_scene() && !v.iter().any(|e| e.id == k.card.id) => {
+            match Pack::read(&m) { Ok(k) if k.is_scene() && k.card.fits("macos") && !v.iter().any(|e| e.id == k.card.id) => {
                     let thumb = k.thumb.and_then(|t| NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(t))); if let Some(t) = &thumb { t.setSize(NSSize::new(64.0, 40.0)); }
                     v.push(Entry { path: p, id: k.card.id, name: k.card.name, credit: k.card.credit, thumb }) }
                 Ok(_) => {} Err(e) => diag::log(&format!("skipped {}: {e}", p.display())) } } }
@@ -220,7 +220,7 @@ impl Delegate {
     }
     /// Copies a pack into the user's own folder, after checking it, and shows it.
     fn install(&self, from: &Path) {
-        let done = (|| -> Result<PathBuf, String> { let m = map(from)?; let k = Pack::read(&m)?; if !k.is_scene() { return Err("This file holds no wallpaper.".into()); }
+        let done = (|| -> Result<PathBuf, String> { let m = map(from)?; let k = Pack::read(&m)?; if !k.is_scene() { return Err("This file holds no wallpaper.".into()); } k.card.check()?;
             let safe: String = k.card.id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' }).collect(); let to = own_folder().join(format!("{safe}.sky"));
             if from != to { let tmp = to.with_extension("part"); std::fs::copy(from, &tmp).and_then(|_| std::fs::rename(&tmp, &to)).map_err(|e| e.to_string())?; } Ok(to) })();
         match done { Ok(p) => self.with(|a| { a.lib = library(); a.daily = false; a.next = Some(p); }),

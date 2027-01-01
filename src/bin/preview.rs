@@ -8,9 +8,9 @@ fn main() {
     let bytes = std::fs::read(&a[1]).unwrap(); let pack = Pack::read(&bytes).expect("pack"); let sb = std::fs::read("assets/shared.sky").unwrap(); let shared = Pack::read(&sb).unwrap();
     let (w, h): (u32, u32) = (a[3].parse().unwrap(), a[4].parse().unwrap());
     let (lat, lon, unix): (f64, f64, f64) = (a[5].parse().unwrap(), a[6].parse().unwrap(), a[7].parse().unwrap());
-    let inst = Instance::new(&InstanceDescriptor { backends: Backends::VULKAN, ..Default::default() });
-    let ad = pollster::block_on(inst.request_adapter(&Default::default())).unwrap();
-    let gpu = Gpu::new(&ad, &shared, &pack, TextureFormat::Rgba8Unorm).unwrap(); let mut v;
+    let inst = Instance::new(&InstanceDescriptor { backends: Backends::VULKAN, flags: InstanceFlags::ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER, ..Default::default() });
+    let ad = pollster::block_on(inst.request_adapter(&Default::default())).unwrap(); println!("drawing on {}", ad.get_info().name);
+    let gpu = Gpu::sized(&ad, &shared, &pack, TextureFormat::Rgba8Unorm, &[(w, h)]).unwrap(); let mut v;
     let tex = gpu.device.create_texture(&TextureDescriptor { label: None, size: Extent3d { width: w, height: h, depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: 1, dimension: TextureDimension::D2, format: TextureFormat::Rgba8Unorm, usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC, view_formats: &[] });
     let tv = tex.create_view(&Default::default());
     let buf = gpu.device.create_buffer(&BufferDescriptor { label: None, size: (w as u64 * 4).div_ceil(256) * 256 * h as u64, usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ, mapped_at_creation: false });

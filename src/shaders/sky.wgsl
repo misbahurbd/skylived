@@ -9,14 +9,18 @@ fn den(x: vec3f, h: f32, fine: bool) -> f32 {
   if (fine && d > 0.0) {
     let e1 = 1.0 - textureSampleLevel(vol, rep, x * 0.47 + w * 2.6, 0.0).g;
     let e2 = 1.0 - textureSampleLevel(vol, rep, x * 0.80 + w * 3.2, 0.0).g;
-    d = clamp(d - e1 * 0.34 * (1.0 - d) * (1.0 - 0.5 * c0) - e2 * 0.10 * (1.0 - d) * (1.0 - 0.6 * c0), 0.0, 1.0);
+    d = clamp(d - e1 * 0.34 * (1.0 - d) * (1.0 - 0.5 * c0) - e2 * 0.13 * (1.0 - d) * (1.0 - 0.6 * c0), 0.0, 1.0);
+    // the finest wisps, only where a cloud is thin enough to show them
+    if (d > 0.0 && d < 0.7) { let e3 = 1.0 - textureSampleLevel(vol, rep, x * 1.93 + w * 4.1, 0.0).g; d = clamp(d - e3 * 0.13 * (1.0 - d) * (1.0 - 0.6 * c0), 0.0, 1.0); }
   }
   return d;
 }
 @fragment fn fs(@builtin(position) f: vec4f) -> @location(0) vec4f {
   let p = pic(toq(uvof(f))); let hz = g.sun.w;
   let y = clamp((p.y - hz) / (1.05 - hz), 0.0, 1.0);
-  var sky = mix(g.hor.rgb, g.zen.rgb, pow(y, 0.55));
+  let dusk = clamp((g.hor.r - g.hor.b) * 1.3, 0.0, 1.0); var sky = mix(g.hor.rgb, g.zen.rgb, pow(y, 0.55));
+  // a sunset goes from orange through pale gold to blue; mixing orange straight into blue would give pink
+  if (dusk > 0.0) { let gold = vec3f(g.hor.r * 0.62, g.hor.r * 0.365, g.hor.r * 0.15); sky = mix(sky, mix(mix(g.hor.rgb, gold, smoothstep(0.02, 0.32, y)), g.zen.rgb * vec3f(0.9, 1.25, 1.15), smoothstep(0.16, 0.85, y)), dusk); }
   let sd2 = dot(p - g.sun.xy, p - g.sun.xy);
   sky += g.sunc.rgb * (0.0085 / (sd2 * 5.0 + 0.020) + 0.022 / (sd2 * 5.0 + 0.30)) * (0.7 + 0.5 * g.amb.a);
   // high thin cloud, so a clear sky is never flat
@@ -40,7 +44,8 @@ fn den(x: vec3f, h: f32, fine: bool) -> f32 {
         var od = 0.0;
         for (var k = 1; k <= 3; k++) { let fk = f32(k); let v = x + ld * 0.0715 * fk * fk; od += den(v, (v.y - 1.25) / 1.3, false) * 0.13 * fk; }
         let E = exp(-od * 8.5) * 0.60 + exp(-od * 1.6) * 0.17;
-        let S = lc * E * hg * 1.15 + g.grey.rgb * (0.26 + 0.52 * clamp(h, 0.0, 1.0)) * (1.0 - 0.45 * g.misc.x * smoothstep(0.2, 0.8, d)) + g.zen.rgb * 0.18 * (1.0 - g.zen.a);
+        var S = lc * E * hg * 1.15 + g.grey.rgb * (0.20 + 0.54 * clamp(h, 0.0, 1.0)) * (1.0 - 0.45 * g.misc.x * smoothstep(0.2, 0.8, d)) + g.zen.rgb * 0.18 * (1.0 - g.zen.a);
+        S /= 1.0 + 0.50 * max(S.r, max(S.g, S.b)); // keeps shape and colour in the brightest parts
         let a = 1.0 - exp(-d * st * 8.5 * smoothstep(0.0, 0.30, d)); c += T * a * S; T *= 1.0 - a;
         if (T < 0.02) { break; }
       }
