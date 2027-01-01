@@ -35,10 +35,18 @@ objc2-core-location = { version = "0.3", default-features = false, features = ["
 objc2-service-management = "0.3"
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
-wgpu = { version = "26", default-features = false, features = ["vulkan", "wgsl", "std"] }
+wgpu = { version = "26", default-features = false, features = ["vulkan", "gles", "wgsl", "std"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 png = "0.17"
+libc = "0.2"
+memmap2 = "0.9"
+raw-window-handle = "0.6"
+ureq = "3"
+x11rb = { version = "0.14", features = ["allow-unsafe-code", "dl-libxcb", "randr", "xfixes", "present", "dri3"] }
+smithay-client-toolkit = { version = "0.21", default-features = false, features = ["system"] }
+wayland-backend = { version = "0.3", features = ["client_system", "dlopen"] }
+ksni = { version = "0.4", features = ["blocking"] }
 
 [profile.release]
 opt-level = 3

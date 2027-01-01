@@ -1,5 +1,5 @@
 //! What the weather is, and how the scene moves toward it.
-use crate::astro::{self, Sky};
+use crate::{astro::{self, Sky}, render::NEW_LOOK};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Weather {
@@ -66,7 +66,7 @@ pub struct World {
     pub snow: f32, pub wet: f32,
     pub lat: f64, pub lon: f64,
     pub unix: f64,           // the moment being shown
-    pub sky: Sky,
+    pub sky: Sky, sky_at: (f64, f64, f64),
     pub t: f32, pub sway: f32, pub wind_path: f32, pub cloud_path: f32,
     pub flash: f32, pub bolt: f32, pub struck: bool, next_bolt: f32, reflash: f32,
     pub meteor: [f32; 4], next_meteor: f32,
@@ -80,8 +80,8 @@ pub struct World {
 impl World {
     pub fn new(lat: f64, lon: f64, unix: f64) -> Self {
         let w = Weather::PRESETS[1].1;
-        World { now: w, goal: w, live: true, temp: 15.0, snow: 0.0, wet: 0.1, lat, lon, unix, sky: astro::sky(unix, lat, lon),
-            t: 20.0, sway: 0.0, wind_path: 0.0, cloud_path: 0.0, flash: 0.0, bolt: 0.2, struck: false, next_bolt: 1.0, reflash: -1.0,
+        World { now: w, goal: w, live: true, temp: 15.0, snow: 0.0, wet: 0.1, lat, lon, unix, sky: astro::sky(unix, lat, lon), sky_at: (unix, lat, lon),
+            t: 20.0, sway: 0.0, wind_path: 0.0, cloud_path: if NEW_LOOK { (unix % 86400.0 / 86400.0 * 40.0) as f32 } else { 0.0 }, flash: 0.0, bolt: 0.2, struck: false, next_bolt: 1.0, reflash: -1.0,
             meteor: [0.0, 0.0, 0.0, 9.0], next_meteor: 40.0, cursor: [-9.0, -9.0], vel: [0.0; 2], ripples: [[0.0, 0.0, 99.0, 0.0]; 8],
             rip_i: 0, rip_gap: 0.0, clock: 10.15, interactive: true, open: [-0.5, 0.5, 0.7, 0.95], wisps: Default::default(), fade: 1.0, seed: (unix as u32) | 1 }
     }
@@ -105,7 +105,8 @@ impl World {
     }
     pub fn step(&mut self, dt: f32, unix: f64) {
         self.unix = unix;
-        self.sky = astro::sky(unix, self.lat, self.lon);
+        // the Sun moves 0.002 degrees in half a second, so this need not run every frame
+        let key = (unix, self.lat, self.lon); if !NEW_LOOK || (key.0 - self.sky_at.0).abs() > 0.5 || (key.1, key.2) != (self.sky_at.1, self.sky_at.2) { self.sky = astro::sky(unix, self.lat, self.lon); self.sky_at = key; }
         let tau = if self.live { 25.0 } else { 1.2 };
         self.now = self.now.toward(&self.goal, 1.0 - (-dt / tau).exp());
         let n = self.now;

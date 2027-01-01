@@ -13,12 +13,21 @@ Rust and Metal. Needs an Apple Silicon Mac with macOS 14 or later.
 
 You need Rust and Apple's command line tools (`xcode-select --install`). The app appears as a cloud in the menu bar.
 
+## Linux (experimental)
+
+    ./install-linux.sh        # builds, then installs to ~/.local
+    skylived city Sylhet      # starts it and follows a city; skylived --help shows the rest
+
+Needs Rust, a C compiler and a graphics driver with Vulkan or OpenGL. It uses the layer shell on Wayland desktops that have it, and an X11 desktop window elsewhere, GNOME included.
+Tested on GNOME 50 and Sway 1.11 so far. `cargo run --release --bin gpu_check` shows which graphics drivers work and how fast.
+
 ## One engine, many wallpapers
 
 A wallpaper is one `.sky` file: a small JSON card (name, horizon, where the open sky is, an optional clock)
 and three compressed textures (colour, map, relief). There is no code in a wallpaper, so a bad file can only be refused.
 
-- Bundled: `assets/Wallpapers/*.sky`
+- Bundled: `assets/Wallpapers/*.sky`, and `assets/linux/*.sky` for Linux only (painted by `tools/paint.sh`)
+- A card with `"os": ["linux"]` or `["macos"]` shows only on that system; without it, everywhere
 - The user's own: `~/Library/Application Support/Skylived/Wallpapers`, by double-click or Wallpaper > Add Wallpaper
 
 Make a new one from any landscape picture with soft light and an open sky:
@@ -70,8 +79,9 @@ Only one wallpaper is in graphics memory at a time. Files are memory-mapped, tex
 - `src/signals.rs` events from outside and the light that answers them
 - `src/astro.rs` Sun and Moon position, phase and tilt
 - `src/weather.rs` live weather, transitions, lightning, pointer effects
-- `src/render.rs`, `src/glass.rs`, `src/shaders/` drawing
+- `src/render.rs`, `src/glass.rs`, `src/shaders/` drawing; `src/shaders/linux/` is the Linux look, switched by `NEW_LOOK` in `src/render.rs`
 - `src/mac.rs` window, menu, picker, location, power
+- `src/linux/` the same for Linux: surface behind the icons, tray, commands
 - `src/bin/preview.rs` stills without a window (Linux)
 - `tools/`, `packer/` making wallpapers
 - `scenes/` the 3D scenes
